@@ -1318,7 +1318,7 @@ if (!window.SF_APP_NAME && location.pathname.indexOf('/admin') !== 0) { if (docu
 <script>
 
 const $ = id => document.getElementById(id);
-const FIELDS = [['subject','Subject','text'],['message','Message','area'],['serviceId','Service ID (optional — different EmailJS account)','text','Leave blank to use default account'],['templateId','Template ID (optional override)','text','Leave blank to use default'],['publicKey','Public Key (optional — different EmailJS account)','text','Leave blank to use default account']];
+const FIELDS = [['subject','Subject','text'],['message','Message','area'],['serviceId','Service ID (optional — different EmailJS account)','text','Leave blank to use default account'],['publicKey','Public Key (optional — different EmailJS account)','text','Leave blank to use default account']];
 function fieldHtml(path, label, type, ph) {
   const inner = type === 'area' ? `<textarea data-path="${path}" placeholder="${ph||''}"></textarea>` : `<input type="text" data-path="${path}" placeholder="${ph||''}">`;
   return `<div class="field"><label>${label}</label>${inner}</div>`;
@@ -1327,12 +1327,13 @@ function card(title, color, prefix, flat) {
   return `<div class="settings-group"><h3 ${color ? `style="color:var(--${color})"` : ''}>${title}</h3>` +
     FIELDS.map(([k, l, t, ph]) => fieldHtml(flat ? prefix + k.charAt(0).toUpperCase() + k.slice(1) : prefix + '.' + k, l, t, ph)).join('') + '</div>';
 }
-$('g-account').innerHTML = '<h3>Account credentials</h3>' +
-  fieldHtml('emailjsServiceId', 'Service ID', 'text', 'service_xxxxxxx') + fieldHtml('emailjsTemplateId', 'Default Template ID', 'text', 'template_xxxxxxx') + fieldHtml('emailjsPublicKey', 'Public Key', 'text', 'Public key from EmailJS account');
-$('g-status').innerHTML = [['pending', 'Pending', 'yellow'], ['confirmed', 'Confirmed', 'teal'], ['shipped', 'Shipped', 'green'], ['cancelled', 'Cancelled', 'red']].map(([k, t, c]) => card(t, c, 'statusEmails.' + k)).join('');
-$('g-launch').innerHTML = card('Launch email', '', 'launchEmail', true);
-$('g-otp').innerHTML = card('OTP email', '', 'otpEmail');
-$('g-verify').innerHTML = card('Verification email', '', 'verifyEmail');
+$('g-account').innerHTML = '<h3>Universal EmailJS account</h3>' +
+  '<p class="field-hint" style="margin:0 0 1rem;line-height:1.6">All email types use this one shared EmailJS template. Set its To Email to {{to_email}}, Subject to {{subject}}, and HTML content to use {{to_name}} and {{message}}. Do not configure separate template IDs in the email-type sections below.</p>' +
+  fieldHtml('emailjsServiceId', 'Service ID', 'text', 'service_xxxxxxx') + fieldHtml('emailjsTemplateId', 'Universal Template ID (used for every email)', 'text', 'template_xxxxxxx') + fieldHtml('emailjsPublicKey', 'Public Key', 'text', 'Public key from EmailJS account');
+$('g-status').innerHTML = '<p class="field-hint" style="margin:0 0 1rem;line-height:1.6">These sections customize each email\'s subject and message only. The Universal Template ID above is shared by all order-status emails.</p>' + [['pending', 'Pending', 'yellow'], ['confirmed', 'Confirmed', 'teal'], ['shipped', 'Shipped', 'green'], ['cancelled', 'Cancelled', 'red']].map(([k, t, c]) => card(t, c, 'statusEmails.' + k)).join('');
+$('g-launch').innerHTML = '<p class="field-hint" style="margin:0 0 1rem;line-height:1.6">Uses the same Universal Template ID configured under Account credentials.</p>' + card('Launch email', '', 'launchEmail', true);
+$('g-otp').innerHTML = '<p class="field-hint" style="margin:0 0 1rem;line-height:1.6">Uses the same Universal Template ID configured under Account credentials.</p>' + card('OTP email', '', 'otpEmail');
+$('g-verify').innerHTML = '<p class="field-hint" style="margin:0 0 1rem;line-height:1.6">Uses the same Universal Template ID configured under Account credentials.</p>' + card('Verification email', '', 'verifyEmail');
 
 /* launch uses flat keys: launchEmailSubject, launchEmailMessage, launchEmailServiceId, ... */
 const STATUS_DEFAULTS = {
@@ -1355,6 +1356,16 @@ function fill(s) {
 function collect() {
   const out = {};
   document.querySelectorAll('[data-path]').forEach(el => setPath(out, el.dataset.path, el.value.trim()));
+
+  // Clear legacy per-email template overrides so every sender falls back to
+  // the single Universal Template ID configured above.
+  ['pending', 'confirmed', 'shipped', 'cancelled'].forEach(status => {
+    setPath(out, 'statusEmails.' + status + '.templateId', '');
+  });
+  setPath(out, 'otpEmail.templateId', '');
+  setPath(out, 'verifyEmail.templateId', '');
+  out.launchEmailTemplateId = '';
+
   return out;
 }
 
